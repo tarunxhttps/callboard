@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# Slack issue data and the local profile stay on this machine.
+data/
+data.js
+config.json

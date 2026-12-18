@@ -1,0 +1,29 @@
+{
+  "name": "callboard",
+  "productName": "Callboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Callboard: your Slack on-call issues on one board, kept up to date by Claude Code every 10 minutes.",
+  "author": "tarunxhttps",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --mac"
+  },
+  "build": {
+    "appId": "com.tarunxhttps.callboard",
+    "productName": "Callboard",
+    "files": ["main.js", "preload.js", "index.html", "refresh-prompt.txt"],
+    "directories": { "buildResources": "build", "output": "dist" },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png",
+      "target": [{ "target": "dmg", "arch": ["arm64"] }, { "target": "zip", "arch": ["arm64"] }],
+      "identity": null
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.2.0",
+    "electron-builder": "^26.18.0"
+  }
+}

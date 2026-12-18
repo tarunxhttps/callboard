@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>On-call board</title>
+<style>
+  :root {
+    --bg:#f4f5f8; --card:#fff; --text:#101828; --muted:#667085; --faint:#98a2b3; --line:#eaecf0;
+    --open:#e5484d; --open-bg:#fff1f1; --inprogress:#f59e0b; --inprogress-bg:#fff8eb; --done:#12a150; --done-bg:#ecfdf3;
+    --accent:#4f46e5; --shadow:0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; display:flex; flex-direction:column; }
+  [hidden] { display:none !important; }
+
+  header { padding:22px 32px 18px; display:flex; align-items:center; gap:16px; }
+  header h1 { margin:0; font-size:22px; letter-spacing:-.02em; }
+  header .sub { color:var(--muted); font-size:12px; margin-top:2px; display:flex; align-items:center; gap:6px; }
+  .live { width:7px; height:7px; border-radius:50%; background:var(--done); box-shadow:0 0 0 3px rgba(18,161,80,.18); }
+  .stats { margin-left:auto; display:flex; gap:10px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px 16px; min-width:96px; box-shadow:var(--shadow); }
+  .stat .n { font-size:22px; font-weight:700; line-height:1.1; }
+  .stat .l { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .stat.open .n { color:var(--open); } .stat.inprogress .n { color:var(--inprogress); } .stat.done .n { color:var(--done); }
+  .btn { border:0; border-radius:10px; padding:10px 16px; font:inherit; font-weight:600; cursor:pointer; box-shadow:var(--shadow); }
+  .btn.primary { background:var(--accent); color:#fff; }
+  .btn.ghost { background:var(--card); color:var(--text); border:1px solid var(--line); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .runbar { margin:-6px 32px 14px; font-size:12px; color:var(--muted); }
+  .runbar.running { color:var(--accent); }
+  .runbar.error { color:#b42318; background:var(--open-bg); border:1px solid #fecdca; border-radius:10px; padding:10px 14px; font-size:13px; font-weight:600; }
+
+  main { flex:1; min-height:0; display:grid; grid-template-columns:repeat(3, minmax(300px, 1fr)); gap:18px; padding:0 32px 28px; }
+  .col { display:flex; flex-direction:column; min-height:0; background:#eef0f4; border-radius:14px; }
+  .col-head { display:flex; align-items:center; gap:8px; padding:14px 16px 10px; font-weight:600; font-size:13px; }
+  .col-head .bar { width:4px; height:16px; border-radius:2px; }
+  .col-head .count { margin-left:auto; font-size:12px; font-weight:600; padding:1px 9px; border-radius:999px; }
+  .col.open .bar { background:var(--open); } .col.open .count { background:var(--open-bg); color:var(--open); }
+  .col.inprogress .bar { background:var(--inprogress); } .col.inprogress .count { background:var(--inprogress-bg); color:#b45309; }
+  .col.done .bar { background:var(--done); } .col.done .count { background:var(--done-bg); color:var(--done); }
+  .col-hint { font-size:12px; color:var(--muted); padding:0 16px 10px; margin-top:-4px; }
+  .cards { overflow-y:auto; padding:0 12px 12px; display:flex; flex-direction:column; gap:10px; }
+
+  .card { background:var(--card); border-radius:12px; padding:14px 16px; box-shadow:var(--shadow); border:1px solid transparent; transition:border-color .15s, transform .15s; }
+  .card:hover { border-color:#d0d5dd; transform:translateY(-1px); }
+  .card[draggable="true"] { cursor:grab; }
+  .card.dragging { opacity:.4; }
+  .col.drag-over { outline:2px dashed var(--accent); outline-offset:-2px; background:#e8eaff; }
+  .chip.moved { background:#eef2ff; color:var(--accent); }
+  .card-top { display:flex; align-items:center; gap:8px; }
+  .store { font-weight:700; font-size:13px; }
+  .chip { font-size:11px; color:var(--muted); background:#f2f4f7; padding:1px 8px; border-radius:6px; }
+  .age { margin-left:auto; font-size:11px; font-weight:600; color:var(--muted); white-space:nowrap; }
+  .age.late { color:var(--open); }
+  .title { margin:10px 0 4px; font-size:15px; font-weight:700; line-height:1.35; letter-spacing:-.01em; }
+  .issue { margin:0 0 12px; font-size:13px; color:#475467; line-height:1.45; }
+  .done .title { color:#344054; }
+  .rca { display:grid; grid-template-columns:96px 1fr; gap:6px 10px; margin:0 0 12px; padding:10px 12px; border-radius:10px; background:#f5f6ff; border:1px solid #e0e3ff; font-size:13px; }
+  .rca dt { color:var(--accent); font-weight:600; font-size:12px; padding-top:1px; }
+  .rca dd { margin:0; color:#344054; }
+  .reply { display:flex; gap:10px; background:#f9fafb; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .avatar { flex:none; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-size:11px; font-weight:700; color:#fff; }
+  .reply .who { font-size:12px; font-weight:600; }
+  .reply .who span { color:var(--faint); font-weight:500; margin-left:4px; }
+  .reply .txt { font-size:13px; color:#344054; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .status-note { margin-top:10px; font-size:12px; padding:6px 10px; border-radius:8px; }
+  .open .status-note { background:var(--open-bg); color:#b42318; }
+  .inprogress .status-note { background:var(--inprogress-bg); color:#b45309; }
+  .done .status-note { background:var(--done-bg); color:#067647; }
+  details { margin-top:10px; font-size:13px; }
+  summary { cursor:pointer; color:var(--muted); font-size:12px; font-weight:600; list-style:none; }
+  summary::-webkit-details-marker { display:none; }
+  summary::before { content:"▸ "; } details[open] summary::before { content:"▾ "; }
+  details p { margin:6px 0 0; color:#344054; }
+  .card-foot { display:flex; align-items:center; margin-top:12px; padding-top:10px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
+  .card-foot a { margin-left:auto; color:var(--accent); font-weight:600; text-decoration:none; }
+  .card-foot a:hover { text-decoration:underline; }
+  .empty { text-align:center; color:var(--faint); font-size:13px; padding:24px 0; }
+
+  .profile { flex:1; display:grid; place-items:start center; padding:40px 20px; }
+  .panel { width:min(520px, 100%); background:var(--card); border-radius:16px; padding:28px; box-shadow:var(--shadow); border:1px solid var(--line); }
+  .panel h2 { margin:0 0 4px; font-size:20px; }
+  .panel .lead { margin:0 0 22px; color:var(--muted); font-size:13px; }
+  .field { margin-bottom:20px; }
+  .field label { display:block; font-weight:600; font-size:13px; margin-bottom:6px; }
+  .field .help { font-size:12px; color:var(--muted); margin-top:6px; }
+  .inline { display:flex; gap:8px; }
+  input, select { flex:1; width:100%; font:inherit; padding:10px 12px; border:1px solid #d0d5dd; border-radius:10px; background:#fff; color:var(--text); }
+  input:focus, select:focus { outline:2px solid #c7d2fe; border-color:var(--accent); }
+  .who-ok { margin-top:8px; font-size:13px; color:#067647; }
+  .who-err { margin-top:8px; font-size:13px; color:#b42318; }
+  .actions { display:flex; gap:10px; justify-content:flex-end; margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="boardTitle">On-call board</h1>
+    <div class="sub"><span class="live"></span><span id="updated"></span></div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <button class="btn primary" id="refreshBtn">↻ Refresh now</button>
+  <button class="btn ghost" id="profileBtn">Profile</button>
+</header>
+<div class="runbar" id="runbar"></div>
+<main id="board"></main>
+
+<section class="profile" id="profileView" hidden>
+  <div class="panel">
+    <h2>Your profile</h2>
+    <p class="lead">The board tracks Slack issues for this person and on-call team.</p>
+    <div class="field">
+      <label for="slackId">Slack ID</label>
+      <div class="inline">
+        <input id="slackId" placeholder="U0B4FC7RS86" autocomplete="off">
+        <button class="btn ghost" id="verifyBtn">Verify</button>
+      </div>
+      <div class="help">In Slack: open your profile → ⋮ → Copy member ID.</div>
+      <div id="whoResult"></div>
+    </div>
+    <div class="field">
+      <label for="teamSelect">On-call team</label>
+      <select id="teamSelect"><option value="">Loading teams from Oncall Bot…</option></select>
+      <div class="help">Teams that Oncall Bot used in the last 30 days.</div>
+    </div>
+    <div class="actions">
+      <button class="btn ghost" id="cancelBtn">Cancel</button>
+      <button class="btn primary" id="saveBtn" disabled>Save</button>
+    </div>
+  </div>
+</section>
+
+<script>
+  const STATUS = { OPEN: "open", INPROGRESS: "inprogress", DONE: "done" };
+  const RUN_STATE = { RUNNING: "running" };
+  const COLUMNS = [
+    { key: STATUS.OPEN, label: "Open", hint: "Nobody has answered yet" },
+    { key: STATUS.INPROGRESS, label: "In progress", hint: "Fix posted or being worked on" },
+    { key: STATUS.DONE, label: "Done", hint: "Someone wrote that it is done" },
+  ];
+  const SLACK_TEAM_ID = "TCE89HCBS";
+  const AVATAR_COLORS = ["#4f46e5", "#0891b2", "#db2777", "#ea580c", "#16a34a", "#7c3aed", "#0d9488", "#c026d3"];
+
+  const $ = (id) => document.getElementById(id);
+  // Electron prefixes errors from the main process with "Error invoking remote method '<name>': Error: ".
+  const errorText = (err) => err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  // taggedAt is "18 Dec, 12:46" in IST.
+  const taggedDate = (t) => { const [day, time] = t.split(", "); return new Date(`${day} 2026 ${time} GMT+0530`); };
+  const hoursSince = (d) => Math.floor((Date.now() - d) / 3.6e6);
+  const ago = (h) => (h < 1 ? "just now" : h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ${h % 24}h ago`);
+  const initials = (name) => name.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+  const colorFor = (name) => AVATAR_COLORS[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_COLORS.length];
+  // https://<ws>.slack.com/archives/<C>/p<ts>?thread_ts=<ts> -> slack:// link that opens the desktop app.
+  const slackAppLink = (permalink) => {
+    const url = new URL(permalink);
+    const [, , channel, p] = url.pathname.split("/");
+    const message = `${p.slice(1, 11)}.${p.slice(11)}`;
+    const thread = url.searchParams.get("thread_ts");
+    return `slack://channel?team=${SLACK_TEAM_ID}&id=${channel}&message=${message}${thread ? `&thread_ts=${thread}` : ""}`;
+  };
+
+  const openDetails = new Set(JSON.parse(sessionStorage.getItem("openDetails") || "[]"));
+  let config = null;
+
+  function card(i) {
+    const h = hoursSince(taggedDate(i.taggedAt));
+    const late = i.status === STATUS.OPEN && h >= 24;
+    const by = i.lastReply?.by || "";
+    return `
+      <article class="card ${i.status}" draggable="true" data-issue="${esc(i.id)}">
+        <div class="card-top">
+          <span class="store">${esc(i.store)}</span>
+          <span class="chip">${esc(i.channel)}</span>
+          ${i.manual ? '<span class="chip moved">Moved by you</span>' : ""}
+          <span class="age ${late ? "late" : ""}" title="Tagged ${esc(i.taggedAt)}">${ago(h)}</span>
+        </div>
+        <div class="title">${esc(i.title)}</div>
+        <div class="issue">${esc(i.issue)}</div>
+        <dl class="rca">
+          <dt>What happened</dt><dd>${esc(i.cause)}</dd>
+          <dt>Fix</dt><dd>${esc(i.fix)}</dd>
+        </dl>
+        <div class="reply">
+          <div class="avatar" style="background:${colorFor(by)}">${esc(initials(by))}</div>
+          <div>
+            <div class="who">${esc(by)}<span>last reply</span></div>
+            <div class="txt">${esc(i.lastReply?.text)}</div>
+          </div>
+        </div>
+        <div class="status-note">${esc(i.reason)}</div>
+        <details data-id="${esc(i.id)}" ${openDetails.has(i.id) ? "open" : ""}>
+          <summary>What I did</summary>
+          <p>${esc(i.youDid)}</p>
+        </details>
+        <div class="card-foot">
+          <span>Asked by ${esc(i.askedBy)}</span>
+          <a href="${esc(slackAppLink(i.link))}" target="_blank">Open in Slack ↗</a>
+        </div>
+      </article>`;
+  }
+
+  function renderBoard({ updatedAt, issues }) {
+    $("boardTitle").textContent = `${config.team} on-call · ${config.userName}`;
+    $("updated").textContent = `Slack checked ${updatedAt} · checks every 10 min`;
+    $("stats").innerHTML = COLUMNS.map((c) =>
+      `<div class="stat ${c.key}"><div class="n">${issues.filter((i) => i.status === c.key).length}</div><div class="l">${c.label}</div></div>`
+    ).join("");
+    $("board").innerHTML = COLUMNS.map((c) => {
+      const items = issues
+        .filter((i) => i.status === c.key)
+        .sort((a, b) => c.key === STATUS.DONE ? taggedDate(b.taggedAt) - taggedDate(a.taggedAt) : taggedDate(a.taggedAt) - taggedDate(b.taggedAt));
+      return `
+        <section class="col ${c.key}" data-status="${c.key}">
+          <div class="col-head"><span class="bar"></span>${c.label}<span class="count">${items.length}</span></div>
+          <div class="col-hint">${c.hint}</div>
+          <div class="cards">${items.map(card).join("") || '<div class="empty">Nothing here</div>'}</div>
+        </section>`;
+    }).join("");
+  }
+
+  function showStatus(s) {
+    const at = s.at ? new Date(s.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "";
+    $("runbar").className = `runbar ${s.state}`;
+    $("runbar").textContent = s.state === RUN_STATE.RUNNING ? "Claude is checking Slack…" : `Last check${at ? ` ${at}` : ""}: ${s.text}`;
+    $("refreshBtn").disabled = s.state === RUN_STATE.RUNNING;
+  }
+
+  // Profile page
+  let verifiedUser = null;
+  const updateSave = () => ($("saveBtn").disabled = !(verifiedUser && $("teamSelect").value));
+
+  function showView(view) {
+    const profile = view === "profile";
+    $("profileView").hidden = !profile;
+    for (const id of ["board", "runbar", "stats", "refreshBtn", "profileBtn"]) $(id).hidden = profile;
+    $("cancelBtn").hidden = !config;
+  }
+
+  async function openProfile() {
+    showView("profile");
+    $("boardTitle").textContent = "On-call board";
+    $("slackId").value = config?.userId || "";
+    verifiedUser = config ? { id: config.userId, name: config.userName } : null;
+    $("whoResult").innerHTML = verifiedUser ? `<div class="who-ok">✓ ${esc(verifiedUser.name)}</div>` : "";
+    updateSave();
+
+    const select = $("teamSelect");
+    select.innerHTML = `<option value="">Loading teams from Oncall Bot…</option>`;
+    select.disabled = true;
+    try {
+      const teams = await window.oncall.lookupTeams();
+      if (config && !teams.includes(config.team)) teams.push(config.team);
+      select.innerHTML = `<option value="">Pick your team</option>` + teams.map((t) => `<option ${t === config?.team ? "selected" : ""}>${esc(t)}</option>`).join("");
+    } catch (err) {
+      select.innerHTML = `<option value="">Could not load teams</option>`;
+      $("whoResult").insertAdjacentHTML("beforeend", `<div class="who-err">${esc(errorText(err))}</div>`);
+    }
+    select.disabled = false;
+    updateSave();
+  }
+
+  $("slackId").addEventListener("input", () => {
+    verifiedUser = null;
+    $("whoResult").innerHTML = "";
+    updateSave();
+  });
+  $("verifyBtn").addEventListener("click", async () => {
+    const id = $("slackId").value.trim();
+    $("verifyBtn").disabled = true;
+    $("whoResult").innerHTML = `<div class="help">Checking Slack…</div>`;
+    try {
+      verifiedUser = await window.oncall.lookupUser(id);
+      $("whoResult").innerHTML = `<div class="who-ok">✓ ${esc(verifiedUser.name)}${verifiedUser.title ? ` · ${esc(verifiedUser.title)}` : ""}</div>`;
+    } catch (err) {
+      verifiedUser = null;
+      $("whoResult").innerHTML = `<div class="who-err">${esc(errorText(err))}</div>`;
+    }
+    $("verifyBtn").disabled = false;
+    updateSave();
+  });
+  $("teamSelect").addEventListener("change", updateSave);
+  $("cancelBtn").addEventListener("click", () => location.reload());
+  $("saveBtn").addEventListener("click", async () => {
+    await window.oncall.saveProfile({ userId: verifiedUser.id, userName: verifiedUser.name, team: $("teamSelect").value });
+    location.reload();
+  });
+
+  // Drag a card to another column to set its status by hand.
+  const board = $("board");
+  let draggedId = null;
+  board.addEventListener("dragstart", (e) => {
+    const cardEl = e.target.closest(".card");
+    if (!cardEl) return;
+    draggedId = cardEl.dataset.issue;
+    cardEl.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+  });
+  board.addEventListener("dragend", () => {
+    draggedId = null;
+    board.querySelectorAll(".dragging, .drag-over").forEach((el) => el.classList.remove("dragging", "drag-over"));
+  });
+  board.addEventListener("dragover", (e) => {
+    const col = e.target.closest(".col");
+    if (!col || !draggedId) return;
+    e.preventDefault();
+    board.querySelectorAll(".drag-over").forEach((el) => el !== col && el.classList.remove("drag-over"));
+    col.classList.add("drag-over");
+  });
+  board.addEventListener("drop", async (e) => {
+    const col = e.target.closest(".col");
+    if (!col || !draggedId) return;
+    e.preventDefault();
+    await window.oncall.moveIssue(draggedId, col.dataset.status);
+    renderBoard(await window.oncall.getData());
+  });
+
+  $("profileBtn").addEventListener("click", openProfile);
+  $("refreshBtn").addEventListener("click", () => window.oncall.refreshNow());
+
+  document.addEventListener("toggle", (e) => {
+    const id = e.target.dataset?.id;
+    if (!id) return;
+    e.target.open ? openDetails.add(id) : openDetails.delete(id);
+    sessionStorage.setItem("openDetails", JSON.stringify([...openDetails]));
+  }, true);
+
+  (async () => {
+    config = await window.oncall.getConfig();
+    if (!config) return openProfile();
+    showView("board");
+    window.oncall.onStatus(showStatus);
+    showStatus(await window.oncall.getStatus());
+    renderBoard(await window.oncall.getData());
+  })();
+</script>
+</body>
+</html>

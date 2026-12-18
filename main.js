@@ -3,6 +3,7 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { Updater } = require("./updater");
 
 const CLAUDE_BIN = path.join(os.homedir(), ".local/bin/claude");
 // The packaged app's own folder is read-only, so profile, data and the Claude run live in userData.
@@ -37,6 +38,7 @@ let lastStatus = { state: STATE.IDLE, text: "Waiting for the first check" };
 // Moves made while a check runs; the check rewrites the data file, so they are applied again after it.
 const movesDuringCheck = new Map();
 const STATUS_LABEL = { open: "Open", inprogress: "In progress", done: "Done" };
+const updater = new Updater((version) => win?.webContents.send("update-ready", version));
 
 function readJson(file) {
   try {
@@ -171,6 +173,8 @@ function createWindow() {
 }
 
 ipcMain.handle("refresh-now", () => refresh());
+ipcMain.handle("get-update", () => updater.readyVersion());
+ipcMain.handle("install-update", () => updater.installNow());
 ipcMain.handle("get-status", () => lastStatus);
 ipcMain.handle("get-config", () => config);
 ipcMain.handle("get-data", () => (config && readJson(dataFileFor(config))) || { updatedAt: "never", issues: [] });
@@ -212,6 +216,7 @@ ipcMain.handle("save-profile", (_event, { userId, userName, team }) => {
 app.whenReady().then(() => {
   createWindow();
   if (config) startChecks();
+  updater.start();
   app.on("activate", () => {
     if (!win) createWindow();
   });

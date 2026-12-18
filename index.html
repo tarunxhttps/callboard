@@ -31,6 +31,8 @@
   .runbar.running { color:var(--accent); }
   .runbar.error { color:#b42318; background:var(--open-bg); border:1px solid #fecdca; border-radius:10px; padding:10px 14px; font-size:13px; font-weight:600; }
 
+  .update { margin:-6px 32px 14px; display:flex; align-items:center; gap:12px; padding:8px 8px 8px 14px; border-radius:10px; background:#eef2ff; border:1px solid #c7d2fe; color:#3730a3; font-size:13px; font-weight:600; }
+  .update .btn { margin-left:auto; padding:6px 12px; font-size:12px; }
   main { flex:1; min-height:0; display:grid; grid-template-columns:repeat(3, minmax(300px, 1fr)); gap:18px; padding:0 32px 28px; }
   .col { display:flex; flex-direction:column; min-height:0; background:#eef0f4; border-radius:14px; }
   .col-head { display:flex; align-items:center; gap:8px; padding:14px 16px 10px; font-weight:600; font-size:13px; }
@@ -103,6 +105,10 @@
   <button class="btn primary" id="refreshBtn">↻ Refresh now</button>
   <button class="btn ghost" id="profileBtn">Profile</button>
 </header>
+<div class="update" id="updateBar" hidden>
+  <span id="updateText"></span>
+  <button class="btn primary" id="updateBtn">Restart to update</button>
+</div>
 <div class="runbar" id="runbar"></div>
 <main id="board"></main>
 
@@ -210,7 +216,7 @@
     $("board").innerHTML = COLUMNS.map((c) => {
       const items = issues
         .filter((i) => i.status === c.key)
-        .sort((a, b) => c.key === STATUS.DONE ? taggedDate(b.taggedAt) - taggedDate(a.taggedAt) : taggedDate(a.taggedAt) - taggedDate(b.taggedAt));
+        .sort((a, b) => taggedDate(b.taggedAt) - taggedDate(a.taggedAt));
       return `
         <section class="col ${c.key}" data-status="${c.key}">
           <div class="col-head"><span class="bar"></span>${c.label}<span class="count">${items.length}</span></div>
@@ -315,6 +321,15 @@
     await window.oncall.moveIssue(draggedId, col.dataset.status);
     renderBoard(await window.oncall.getData());
   });
+
+  const showUpdate = (version) => {
+    if (!version) return;
+    $("updateText").textContent = `Callboard ${version} is downloaded. It installs when you restart or quit.`;
+    $("updateBar").hidden = false;
+  };
+  window.oncall.onUpdateReady(showUpdate);
+  window.oncall.getUpdate().then(showUpdate);
+  $("updateBtn").addEventListener("click", () => window.oncall.installUpdate());
 
   $("profileBtn").addEventListener("click", openProfile);
   $("refreshBtn").addEventListener("click", () => window.oncall.refreshNow());

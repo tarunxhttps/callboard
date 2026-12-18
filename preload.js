@@ -10,4 +10,7 @@ contextBridge.exposeInMainWorld("oncall", {
   lookupTeams: () => ipcRenderer.invoke("lookup-teams"),
   saveProfile: (profile) => ipcRenderer.invoke("save-profile", profile),
   moveIssue: (id, status) => ipcRenderer.invoke("move-issue", { id, status }),
+  getUpdate: () => ipcRenderer.invoke("get-update"),
+  installUpdate: () => ipcRenderer.invoke("install-update"),
+  onUpdateReady: (callback) => ipcRenderer.on("update-ready", (_event, version) => callback(version)),
 });
